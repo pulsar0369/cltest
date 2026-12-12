@@ -98,12 +98,19 @@ tests/
   unit/  int/  e2e/
 ```
 
-## Deploying
+## Deploying to Vercel
 
-1. Create a PostgreSQL database with your hosting provider.
-2. Set `DATABASE_URL`, `PAYLOAD_SECRET` (a new long random value) and `NEXT_PUBLIC_SERVER_URL` in the host's environment settings. Never commit them.
-3. Run `pnpm build` and `pnpm start`. Migrations in `src/migrations` run automatically on startup.
-4. Uploaded images are stored on local disk by default. On serverless hosts, add a Payload storage adapter (for example S3) so uploads persist.
+1. In Vercel, click **Add New → Project**, import this GitHub repository and click **Deploy**. The first build fails because there is no database yet. That is expected.
+2. In the project's **Storage** tab, create a **Neon** (Postgres) database and a **Blob** store, and connect both to the project. This adds `DATABASE_URL` and `BLOB_READ_WRITE_TOKEN` automatically.
+3. In **Settings → Environment Variables**, add `PAYLOAD_SECRET` with a new long random value.
+4. Redeploy (**Deployments → ⋯ → Redeploy**). The `vercel-build` script creates the database tables (`payload migrate`), then builds the site.
+5. Open `https://<your-project>.vercel.app/admin` and create the first account. It becomes the admin.
+
+The site URL is detected from Vercel automatically. If you add your own domain, set `NEXT_PUBLIC_SERVER_URL` to it (for example `https://www.example.com`) and redeploy.
+
+### Other hosts
+
+Set `DATABASE_URL`, `PAYLOAD_SECRET` and `NEXT_PUBLIC_SERVER_URL`, then run `pnpm build` and `pnpm start`. Migrations run automatically on startup. Uploads are stored on local disk unless `BLOB_READ_WRITE_TOKEN` is set.
 
 ## Before going live
 
