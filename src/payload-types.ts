@@ -331,7 +331,7 @@ export interface ContactSubmission {
 export interface User {
   id: number;
   name: string;
-  role: 'admin' | 'editor' | 'client';
+  role?: ('admin' | 'editor' | 'client') | null;
   /**
    * The organisation whose projects this person can see.
    */

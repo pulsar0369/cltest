@@ -1,7 +1,9 @@
-import type { CollectionConfig } from 'payload'
+import { ValidationError, type CollectionConfig } from 'payload'
 
 import { isAdmin, isAdminFieldLevel, isAdminOrSelf } from '@/access'
 import { isStaffUser, ROLES, type AccessUser } from '@/access/roles'
+
+const CLIENT_REQUIRED = 'Client accounts must be linked to a client organisation.'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -29,7 +31,7 @@ export const Users: CollectionConfig = {
   },
   hooks: {
     beforeValidate: [
-      async ({ data, operation, req }) => {
+      async ({ data, operation, originalDoc, req }) => {
         if (!data) return data
 
         // The very first account created on a fresh install becomes the admin.
@@ -40,6 +42,18 @@ export const Users: CollectionConfig = {
 
         // Only client accounts are linked to a client organisation.
         if (data.role && data.role !== 'client') data.client = null
+
+        // Every client account must belong to a client organisation. Checked here
+        // (not only in the field) so it also applies when the field is hidden.
+        const role = data.role ?? originalDoc?.role
+        const client = 'client' in data ? data.client : originalDoc?.client
+        if (role === 'client' && !client) {
+          throw new ValidationError({
+            collection: 'users',
+            errors: [{ path: 'client', message: CLIENT_REQUIRED }],
+            req,
+          })
+        }
 
         return data
       },
@@ -63,7 +77,11 @@ export const Users: CollectionConfig = {
         create: isAdminFieldLevel,
         update: isAdminFieldLevel,
       },
-      admin: { position: 'sidebar' },
+      admin: {
+        position: 'sidebar',
+        // Hidden on the "create first user" screen: that account always becomes the admin.
+        condition: (_data, _siblingData, { user }) => Boolean(user),
+      },
     },
     {
       name: 'client',
@@ -76,12 +94,12 @@ export const Users: CollectionConfig = {
       },
       admin: {
         position: 'sidebar',
-        condition: (data) => data?.role === 'client',
+        condition: (data, _siblingData, { user }) => Boolean(user) && data?.role === 'client',
         description: 'The organisation whose projects this person can see.',
       },
       validate: (value: unknown, { siblingData }: { siblingData: Partial<{ role: string }> }) => {
         if (siblingData?.role === 'client' && !value) {
-          return 'Client accounts must be linked to a client organisation.'
+          return CLIENT_REQUIRED
         }
         return true
       },
